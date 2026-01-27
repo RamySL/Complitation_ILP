@@ -266,26 +266,39 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
 
   @Override
   public ITASTexpression visit(IASTblock iast, Void context) throws TypingException {
-	  return null;
-     /**this.enterScope();
+	  
+     this.enterScope();
      
      IASTblock.IASTbinding[] bds = iast.getBindings();
      ITASTblock.ITASTbinding[] tbds = new ITASTblock.ITASTbinding[bds.length];
      
      for (int i = 0; i<bds.length; i++) {
-    	tbds[i] =  new TASTblock.TASTbinding(, bds[i].getInitialisation().accept(this, context))
+    	ITASTexpression ini_t = bds[i].getInitialisation().accept(this, context);
+    	tbds[i] =  new TASTblock.TASTbinding(new TASTvariable(bds[i].getVariable().getName(), ini_t.getType()),ini_t);
+    	ITASTblock.ITASTbinding curr_b = tbds[i];
+    	bindVariableAs(curr_b.getVariable().getName(), curr_b.getVariable());
      }
-
      
- 
+     ITASTexpression b = iast.getBody().accept(this, context);
      
      this.leaveScope();
-     return new TASTblock(null, null, null)*/
+     return new TASTblock(tbds, b, b.getType());
   }
 
   @Override
   public ITASTexpression visit(IASTinvocation iast, Void context)
     throws TypingException {
-    throw new TypingException("IASTinvocation not implemented yet");
+	  
+	  IASTexpression f = iast.getFunction();
+	  IASTexpression [] args = iast.getArguments();
+	  ITASTexpression [] argst = new ITASTexpression [args.length];;
+	  
+	  ITASTexpression ft = f.accept(this, context);
+	  
+	  for (int i = 0; i<args.length; i++) {
+		  argst[i] = args[i].accept(this, context);
+	  }
+	     
+	  return new TASTinvocation(ft, argst, ft.getType());
   }
 }
