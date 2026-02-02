@@ -34,6 +34,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   }
 
   final class FunctionKey {
+	// Mangled name  
     final String name;
     final List<Type> argTypes;
 
@@ -69,7 +70,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 
   // function defintions are stored as is and will be typed upon invocation
   private final Map<String, IASTfunctionDefinition> functions = new HashMap<>();
-  protected Map<FunctionKey, TASTfunctionDefinition> specializations = new HashMap<>();
+  protected Map<FunctionKey, ITASTfunctionDefinition> specializations = new HashMap<>();
   protected Map<FunctionKey, Type> specializedReturnTypes = new HashMap<>();
 
   public void printDebugInfo() {
@@ -82,9 +83,9 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
     }
 
     System.out.println("\n=== Specializations ===");
-    for (Map.Entry<FunctionKey, TASTfunctionDefinition> entry : specializations.entrySet()) {
+    for (Map.Entry<FunctionKey, ITASTfunctionDefinition> entry : specializations.entrySet()) {
       FunctionKey key = entry.getKey();
-      TASTfunctionDefinition spec = entry.getValue();
+      ITASTfunctionDefinition spec = entry.getValue();
       System.out.println("Specialization: " + key.name + key.argTypes +
                          " -> mangled: " + spec.getName());
     }
@@ -113,7 +114,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
     }
     ITASTfunctionDefinition[] typedFun = new ITASTfunctionDefinition[fundefs.length];
     ITASTexpression body = iast.getBody().accept(this, context);
-    Collection<TASTfunctionDefinition> defs = specializations.values();
+    Collection<ITASTfunctionDefinition> defs = specializations.values();
     ITASTfunctionDefinition[] defArray = defs.toArray(new ITASTfunctionDefinition[0]);
     return new TASTprogram(defArray,body,body.getType());
   }
@@ -146,7 +147,30 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
    */
   private void typeFunctionBody(IASTfunctionDefinition fdef, FunctionKey key)
     throws TypingException {
-    throw new TypingException("typeFunctionBody(ilp2) not implemented yet");
+	  
+	  this.specializedReturnTypes.put(key, Type.PARAM);
+	  this.enterScope();
+	  
+	  List<Type> argsT = key.argTypes;
+	  IASTvariable[] vars = fdef.getVariables();
+	  ITASTvariable[] varsT = new ITASTvariable[vars.length];
+	  assert(argsT.size() == vars.length);
+	  
+	  for(int i = 0; i<vars.length; i++) {
+		  ITASTvariable vt = new TASTvariable(vars[i].getName(), argsT.get(i));
+		  this.bindVariableAs(vt.getName(), vt);
+		  varsT[i] = vt;
+	  }
+	  
+	  ITASTexpression bodyEt = fdef.getBody().accept(this, null);
+	  this.specializedReturnTypes.put(key, Type.unify(bodyEt.getType(), Type.PARAM));
+	  
+	  ITASTfunctionDefinition fdefT = 
+			  new TASTfunctionDefinition(new TASTvariable(fdef.getName(), Type.FUNCTION), varsT, bodyEt, bodyEt.getType());
+	  this.specializations.put(key, fdefT);
+	  
+	  this.leaveScope();
+	  
   }
 
   @Override
@@ -160,17 +184,64 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
     IASTfunctionDefinition fdef = functions.get(fname);
     // primitive
     if (fdef == null) return super.visit(iast,context);
+    else {
 
-    throw new TypingException("ITASTinvocation(ilp2) not implemented yet");
+  	  	IASTexpression [] args = iast.getArguments();
+  	  	ITASTexpression[] argsEt = new ITASTexpression[args.length];
+  	  	List<Type> argsT = new ArrayList <Type> ();
+  	  	Type[] argsEtArray = new Type[args.length];  	  	
+  	  	
+	  	for (int i = 0; i<args.length; i++) {
+	  		argsEt[i] = args[i].accept(this, context);
+	  		argsT.add(argsEt[i].getType());
+	  	 }
+	  	String mangled = mangle(fname, argsT.toArray(argsEtArray));
+	  	FunctionKey key = new FunctionKey(mangled, argsT);
+	  	Type retType = this.specializedReturnTypes.get(key);
+	  	
+	  	if(retType == null) {
+	  		// Première fois qu'on appel la fct
+	  		// le type body fait un effet de bord sur specializedReturnTypes
+	  		this.typeFunctionBody(fdef, key);
+	  	}
+
+	  	return new TASTinvocation(f.accept(this, context), argsEt, this.specializedReturnTypes.get(key));
+    }
+
   }
 
   @Override
   public ITASTexpression visit(IASTloop iast, Void context) throws TypingException {
-    throw new TypingException("ITASTloop not implemented yet");
+   
+	  return new TASTloop(iast.getCondition().accept(this, context), 
+			  iast.getBody().accept(this, context),
+			  Type.BOOL);
   }
-
+  /**
+   * ! Important, les variables globales vont être misent dans le premier élément de la stack 
+   * qui lui n'a pas été créer par un block bind donc il ne risque pas d'être pop
+   */
   @Override
   public ITASTexpression visit(IASTassignment iast, Void context) throws TypingException {
-    throw new TypingException("ITASTassignment not implemented yet");
+	  
+	  ITASTexpression et = iast.getExpression().accept(this, context);
+      IASTvariable v = iast.getVariable();
+      ITASTvariable vtlookup = this.lookupVariable(v.getName());
+      ITASTvariable vt = new TASTvariable(v.getName(), et.getType());
+      
+      if (vtlookup == null) {
+        // Là on doit déclarer une nouvelle variable global dans le tous premier Map 
+    	  // qui a été push
+    	this.envStack.getLast().put(v.getName(), vt);
+      }else {
+    	  // La variable existe, il faut la modifier
+	    for (Map<String,ITASTvariable> scope : envStack) {
+	        if (scope.containsKey(vt.getName()))
+	          scope.remove(vt.getName());
+	          scope.put(vt.getName(), vt);
+	      }
+    	  
+      }
+	  return new TASTassignment(vt, et, et.getType());
   }
 }
