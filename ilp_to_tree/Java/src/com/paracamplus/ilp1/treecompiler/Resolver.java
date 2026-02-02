@@ -12,6 +12,9 @@ import java.util.List;
 
 public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionException> {
 
+  public static final String FCT_NAME_CONCAT = "concat";
+  public static final String FCT_NAME_PLUS_INT = "LP_Plus_INT";
+  public static final String FCT_NAME_PLUS_FLOAT = "LP_Plus_FLOAT";
   protected final IOperatorEnvironment operatorEnvironment;
   protected final IGlobalVariableEnvironment globalVariableEnvironment;
 
@@ -128,7 +131,28 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
 
   public ITASTexpression resolvePlus(ITASTexpression l, ITASTexpression r)
     throws ResolutionException {
-       throw new ResolutionException("resolvePlus not implemented yet");
+	   
+       Type lt = l.getType();
+       Type rt = r.getType();
+       
+       TASTvariable fnVar;
+       if(lt.equals(Type.STRING) && rt.equals(Type.STRING)){
+    	   
+    	   fnVar = new TASTvariable(FCT_NAME_CONCAT, Type.FUNCTION);
+    	   return new TASTinvocation(fnVar, new ITASTexpression[] {l,r}, Type.STRING);
+    	   
+       }else if (Type.isNumeric(lt) && Type.isNumeric(rt)) {
+    	   
+    	   if(lt == Type.FLOAT || rt == Type.FLOAT) {
+    		   fnVar = new TASTvariable(FCT_NAME_PLUS_FLOAT, Type.FUNCTION);
+        	   return new TASTinvocation(fnVar, new ITASTexpression[] {castIfNeeded(l, Type.FLOAT),castIfNeeded(r, Type.FLOAT)}, Type.FLOAT);
+    	   }else {
+    		   fnVar = new TASTvariable(FCT_NAME_PLUS_INT, Type.FUNCTION);
+        	   return new TASTinvocation(fnVar, new ITASTexpression[] {l, r}, Type.FLOAT);
+    	   }
+       }else {
+    	   throw new ResolutionException("Not happening ?");
+       }
   }
 
   // Numeric arithmetic (+ - * / except plus special-cased)
