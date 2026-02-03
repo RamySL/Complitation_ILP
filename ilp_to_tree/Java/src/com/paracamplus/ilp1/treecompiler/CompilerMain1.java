@@ -25,11 +25,11 @@ import com.paracamplus.ilp1.treecompiler.Resolver;
 import com.paracamplus.ilp1.treecompiler.tast.TASTprogram;
 import com.paracamplus.ilp1.treecompiler.TypingException;
 import com.paracamplus.ilp1.treecompiler.ResolutionException;
+import com.paracamplus.ilp1.treecompiler.tast.Type;
 
 public class CompilerMain1 {
 
   public static void main(String[] args) {
-
     IASTfactory factory = new ASTfactory();
     ILPMLParser parser = new ILPMLParser(factory);
 
