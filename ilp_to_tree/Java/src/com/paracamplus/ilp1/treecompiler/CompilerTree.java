@@ -6,6 +6,8 @@ import java.util.*;
 
 import com.paracamplus.ilp1.compiler.CompilationException;
 import com.paracamplus.ilp1.interfaces.*;
+import com.paracamplus.ilp1.interpreter.operator.Negate;
+import com.paracamplus.ilp1.interpreter.operator.UnaryOperator;
 import com.paracamplus.ilp1.treecompiler.interfaces.*;
 import com.paracamplus.ilp1.treecompiler.tast.*;
 import com.paracamplus.ilp1.treecompiler.tast.Type;
@@ -152,46 +154,66 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
   }
 
   @Override
-	public Void visit(ITASTboolean iast, Void context)
-    throws CompilationException {
-       throw new CompilationException("ITASTboolean not implemented yet");
+  public Void visit(ITASTboolean iast, Void context)
+  throws CompilationException {
+    emit("const " + (iast.getValue()? 1: 0) + "\n");
+    return null;
   }
 
   @Override
 	public Void visit(ITASTinteger iast, Void context)
     throws CompilationException {
-    emit("const " + iast.getValue().toString());
+    emit("const " + iast.getValue().toString() + "\n");
     return null;
   }
 
   @Override
 	public Void visit(ITASTfloat iast, Void context)
     throws CompilationException {
-    emit("constF "+iast.getDescription().toString());
+    emit("constF "+iast.getDescription().toString() + "\n");
     return null;
   }
 
   @Override
   public Void visit(ITASTstring iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTstring not implemented yet");
+      emit("name " + strCollect.getStringTable().get(iast.getValue()) + "\n");
+      return null;
   }
 
+  //TODO: working ?
   @Override
 	public Void visit(ITASTvariable iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTvariable not implemented yet");
+      emit("temp " + this.lookupVariable(iast.getMangledName()) + "\n");
+      return null;
   }
-
+  //TODO: working ?
   @Override
 	public Void visit(ITASTunaryOperation iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTvariable not implemented yet");
-  }
+      iast.getOperand();
 
+      if(iast.getOperator().getName().startsWith("ILP_Negate")){
+        emit("binop \n" + "xor " + "const 1");
+      }else{
+        // One case left is ILP_Opposite
+        if(iast.getOperand().getType().equals(Type.FLOAT)){
+          emit("binop \n" + "subF " + "constF 0.0");
+        }else{
+          emit("binop \n" + "sub " + "const 0");
+        }
+      }
+      iast.getOperand().accept(this, context);
+      return null;
+    }
+
+    //TODO: traite toutes les comp
   private void emitStringCompare(ITASTbinaryOperation iast, Void context, String relop)
     throws CompilationException {
-       throw new CompilationException("ITASTboolean not implemented yet");
+      // On délègue à invocation
+       this.visit(new TASTinvocation(new TASTvariable("strcmp", Type.FUNCTION),
+               new ITASTexpression[]{iast.getLeftOperand(), iast.getRightOperand()}, Type.BOOL), context);
   }
 
   private void emitBoolOp(ITASTbinaryOperation iast, Void context)
@@ -393,14 +415,35 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
   @Override
   public Void visit(ITASTblock iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTsequence not implemented yet");
+    this.enterScope();
+    emit("eseq \n");
+    emit("seq\n");
+    for (int i = 0; i < iast.getBindings().length ; i++) {
+      String tmp = this.bindVariable(iast.getBindings()[i].getVariable().getName()) ;
+      emit("move\n");
+      emit("tmp " + tmp + "\n");
+      iast.getBindings()[i].getInitialisation().accept(this, context);
+    }
+    emit("seq end\n");
+    iast.getBody().accept(this, context);
+    this.leaveScope();
+
+    return null;
   }
 
   // handling of function returning bool, int, float and string.
   // functions that return void (e.g print) cant be handled here
+  //TODO: le return type c'est pour savoir si c'est flotant ?
   protected void emitCall(String name, Type returnType, ITASTexpression[] args)
     throws CompilationException {
-    throw new CompilationException("emitCall not implemented yet");
+    emit("call " +
+            name + "\n");
+
+    for (int i = 0; i < args.length ; i++) {
+      args[i].accept(this, null);
+    }
+
+    emit("call end\n");
   }
 
   @Override

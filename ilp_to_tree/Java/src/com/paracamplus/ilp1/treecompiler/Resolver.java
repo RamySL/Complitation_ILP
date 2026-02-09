@@ -134,6 +134,7 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
                 return new TASTunaryOperation(opresolved, operand, opt);
             } else if ("ILP_Not".equals(op)) {
                 if (opt == Type.BOOL) opresolved = new ASToperator(op);
+                // TODO: effets de bords ne sont pas concervées, mettre une séquence
                 else return new TASTboolean("false", Type.BOOL);
                 return new TASTunaryOperation(opresolved, operand, opt);
             }
@@ -199,7 +200,8 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
             } catch (TypingException e) {
                 throw new ResolutionException(e);
             }
-            return new TASTbinaryOperation(new ASToperator(op + "_" + unifiedType), l, r, Type.BOOL);
+            return new TASTbinaryOperation(new ASToperator(op + "_" + unifiedType), castIfNeeded(l, unifiedType)
+                    , castIfNeeded(r, unifiedType), Type.BOOL);
         }
 
     }

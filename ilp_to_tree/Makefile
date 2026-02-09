@@ -57,7 +57,7 @@ srcs:
 	$(JC) $(JCFLAGS) $(SRCS)
 
 antlr:
-	./compile_ANTLR.sh
+	#./compile_ANTLR.sh
 
 # clean up any output files
 clean:
