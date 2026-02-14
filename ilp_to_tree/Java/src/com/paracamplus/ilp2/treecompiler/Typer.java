@@ -34,7 +34,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   }
 
   final class FunctionKey {
-	// Mangled name  
+	// not Mangled name
     final String name;
     final List<Type> argTypes;
 
@@ -166,7 +166,9 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 	  this.specializedReturnTypes.put(key, Type.unify(bodyEt.getType(), Type.PARAM));
 	  
 	  ITASTfunctionDefinition fdefT = 
-			  new TASTfunctionDefinition(new TASTvariable(fdef.getName(), Type.FUNCTION), varsT, bodyEt, bodyEt.getType());
+			  new TASTfunctionDefinition(new TASTvariable(mangle(fdef.getName(), argsT.toArray(new Type[0])), Type.FUNCTION),
+                      varsT, bodyEt, bodyEt.getType());
+
 	  this.specializations.put(key, fdefT);
 	  
 	  this.leaveScope();
@@ -195,8 +197,8 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 	  		argsEt[i] = args[i].accept(this, context);
 	  		argsT.add(argsEt[i].getType());
 	  	 }
-	  	String mangled = mangle(fname, argsT.toArray(argsEtArray));
-	  	FunctionKey key = new FunctionKey(mangled, argsT);
+
+	  	FunctionKey key = new FunctionKey(fname, argsT);
 	  	Type retType = this.specializedReturnTypes.get(key);
 	  	
 	  	if(retType == null) {
@@ -236,11 +238,11 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
       }else {
     	  // La variable existe, il faut la modifier
 	    for (Map<String,ITASTvariable> scope : envStack) {
-	        if (scope.containsKey(vt.getName()))
-	          scope.remove(vt.getName());
-	          scope.put(vt.getName(), vt);
-	      }
-    	  
+	        if (scope.containsKey(vt.getName())){
+                scope.put(vt.getName(), vt);
+                break;
+            }
+        }
       }
 	  return new TASTassignment(vt, et, et.getType());
   }

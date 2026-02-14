@@ -81,6 +81,7 @@ public class CompilerMain2 {
 
       // Typing
       TASTprogram typedProgram = typer.visit(program);
+      //typer.printDebugInfo();
 
       status++;
       // Resolution

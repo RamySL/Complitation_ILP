@@ -1,0 +1,6 @@
+function one(n)
+(if (n == 0)
+    then 1
+    else one((n ILP_Minus_INT 1))
+);
+one(5)

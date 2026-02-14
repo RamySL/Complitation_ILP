@@ -1,0 +1,12 @@
+function fr3(x)
+f3(f1(f3(x)));
+function f1(x)
+(if (x < 74)
+    then (2 ILP_Times_INT x)
+    else x
+);
+function f2(x, y)
+f1(f1(x));
+function f3(x)
+f2(f1(x), f2(x, x));
+fr3(74)
