@@ -90,21 +90,26 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
             throws TypingException {
         // ON recherche dans l'environement local
         ITASTvariable tvar = lookupVariable(iast.getName());
-        if (tvar != null) return new TASTvariable(iast.getName(), tvar.getType());
+        if (tvar != null) return tvar;
 
         // Puis dans le global si on a pas trouvé, là il reste que les fonctions
         Type t = functionTypes.get(iast.getName());
         if (t != null) return new TASTvariable(iast.getName(), t);
 
-        throw new TypingException("Non defined variable: " + iast.getName());
+        typeError("Non defined variable: " + iast.getName());
+        return null;
     }
 
     @Override
     public ITASTexpression visit(IASTunaryOperation iast, Void context) throws TypingException {
         ITASTexpression te = iast.getOperand().accept(this, context);
 
-        if (iast.getOperator().getName().equals("!")) {
-            return new TASTunaryOperation(iast.getOperator(), te, Type.BOOL);
+        try {
+            if (this.operatorEnvironment.getUnaryOperator(iast.getOperator()).equals("ILP_Not")){
+                return new TASTunaryOperation(iast.getOperator(), te, Type.BOOL);
+            }
+        } catch (CompilationException e) {
+            throw new RuntimeException(e);
         }
         // IL reste que le '-'
         if (Type.isNumeric(te.getType())) return new TASTunaryOperation(iast.getOperator(), te, te.getType());
@@ -158,11 +163,11 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
     typeModulo(IASTbinaryOperation iast,
                ITASTexpression l,
                ITASTexpression r) throws TypingException {
-        if (l.getType() == Type.INT || r.getType() == Type.INT) {
+        if (l.getType() == Type.INT && r.getType() == Type.INT) {
             return new TASTbinaryOperation(iast.getOperator(), l, r, Type.INT);
         }
 
-        throw new TypingException("MOdulo applied on non INtegers: " + l.getType() + r.getType());
+        throw new TypingException("Modulo applied on non Integers: " + l.getType() + r.getType());
     }
 
     protected ITASTexpression typeAlwaysBool(
@@ -291,16 +296,19 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
             throws TypingException {
 
         IASTexpression f = iast.getFunction();
-        IASTexpression[] args = iast.getArguments();
-        ITASTexpression[] argst = new ITASTexpression[args.length];
-        ;
-
         ITASTexpression ft = f.accept(this, context);
 
-        for (int i = 0; i < args.length; i++) {
-            argst[i] = args[i].accept(this, context);
-        }
+        if(ft instanceof ITASTvariable){
+            IASTexpression[] args = iast.getArguments();
+            ITASTexpression[] argst = new ITASTexpression[args.length];
+            for (int i = 0; i < args.length; i++) {
+                argst[i] = args[i].accept(this, context);
+            }
 
-        return new TASTinvocation(ft, argst, ft.getType());
+            return new TASTinvocation(ft, argst, ft.getType());
+        }else{
+            throw new TypingException("Invocation expression must be a named variable");
+        }
     }
+
 }

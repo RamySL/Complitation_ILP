@@ -14,6 +14,10 @@ import com.paracamplus.ilp1.interfaces.IASToperator;
 
 public class OperatorEnvironment implements IOperatorEnvironment {
 
+    /**
+     * Uses two Hashmaps of String -> String, with the key being the operator as used in ILP
+     * and the value being the compiled operator per example (+ -> ILP_PLUS)
+     */
     public OperatorEnvironment () {
         this.unaryOperatorEnvironment = new HashMap<>();
         this.binaryOperatorEnvironment = new HashMap<>();
