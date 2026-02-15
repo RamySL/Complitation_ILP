@@ -125,17 +125,17 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
             String op = operatorEnvironment.getUnaryOperator(iast.getOperator());
             Type opt = operand.getType();
 
-            Type returnType;
             ASToperator opresolved;
             if ("ILP_Opposite".equals(op)) {
                 if (opt == Type.INT) opresolved = new ASToperator(op + SUFFIXE_INT);
-                else if (opt == Type.FLOAT) opresolved = new ASToperator(op + "_FLOAT");
+                else if (opt == Type.FLOAT) opresolved = new ASToperator(op + SUFFIXE_FLOAT);
                 else throw new ResolutionException("ILP_Opposite with bad type: " + opt);
                 return new TASTunaryOperation(opresolved, operand, opt);
             } else if ("ILP_Not".equals(op)) {
                 if (opt == Type.BOOL) opresolved = new ASToperator(op);
-                // TODO: effets de bords ne sont pas concervées, mettre une séquence
-                else return new TASTboolean("false", Type.BOOL);
+                else return
+                    new TASTsequence(new ITASTexpression[]{operand, new TASTboolean("false", Type.BOOL)} ,Type.BOOL);
+
                 return new TASTunaryOperation(opresolved, operand, opt);
             }
             throw new ResolutionException("operator " + op + " cannot be resolved");
@@ -152,7 +152,7 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
 
         if (lt.equals(Type.STRING) || rt.equals(Type.STRING)) {
 
-            TASTvariable fnVar = new TASTvariable(FCT_NAME_CONCAT, Type.FUNCTION);
+            TASTvariable fnVar = new TASTvariable(FCT_NAME_CONCAT, Type.STRING);
             return new TASTinvocation(fnVar, new ITASTexpression[]{castIfNeeded(l, Type.STRING),
                     castIfNeeded(r, Type.STRING)}, Type.STRING);
 
@@ -193,15 +193,15 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
             // PAS besoin de cast
             return new TASTbinaryOperation(new ASToperator(op + "_" + lt), l, r, Type.BOOL);
         }else{
-            // TODO: ça semble bizzare de manipuler une erreur de type dans le resolver
-            Type unifiedType;
-            try {
-                unifiedType = Type.unify(lt, rt);
-            } catch (TypingException e) {
-                throw new ResolutionException(e);
+            // Slide du cours 4. 21/31
+            String truth;
+            if (op.equals("ILP_Equal"))
+                truth = "false";
+            else{
+                // Not equal
+                truth = "true";
             }
-            return new TASTbinaryOperation(new ASToperator(op + "_" + unifiedType), castIfNeeded(l, unifiedType)
-                    , castIfNeeded(r, unifiedType), Type.BOOL);
+            return new TASTsequence( new ITASTexpression[]{l, r, new TASTboolean(truth, Type.BOOL)} ,Type.BOOL);
         }
 
     }
@@ -219,7 +219,7 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
         }
         // Ici le typeur assure que les deux c'est des numériques
         if(lt.equals(Type.FLOAT) || rt.equals(Type.FLOAT)){
-            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_FLOAT), castIfNeeded(l, Type.BOOL),
+            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_FLOAT), castIfNeeded(l, Type.FLOAT),
                     castIfNeeded(r, Type.FLOAT), Type.BOOL);
         }
         // Les deux c'est des int
@@ -314,7 +314,7 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
 
                 case Type.FLOAT -> defau = new TASTfloat("0.0", Type.FLOAT);
 
-                case Type.BOOL -> defau = new TASTboolean("bool", Type.BOOL);
+                case Type.BOOL -> defau = new TASTboolean("false", Type.BOOL);
             }
             assert  defau != null;
             return new TASTalternative(cond, consq, defau, iast.getType());
@@ -339,20 +339,22 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
 
     private ITASTexpression resolveToString(ITASTexpression arg)
             throws ResolutionException {
-        //TODO: Pour préserver l'effet de bord on met dans un sequence ?
         return castIfNeeded(arg, Type.STRING);
     }
 
     private ITASTexpression resolveTypeOf(ITASTexpression iast) throws ResolutionException {
-        return new TASTsequence(new ITASTexpression[]{iast}, iast.getType());
+        // RQ: iast est déja résolu rec
+        return new TASTsequence(new ITASTexpression[]
+                {iast, new TASTstring( iast.getType().toString(), Type.STRING)},
+                Type.STRING);
+
     }
 
     private ITASTexpression resolvePrint(ITASTinvocation iast) throws ResolutionException {
         // Précondition que args.length == 1
-        //TODO: l'arg n'a pas été evalué récursivement !
         return new TASTinvocation(iast.getFunction(),
-                new ITASTexpression[] {resolveToString(iast.getArguments()[0])},
-                iast.getType());
+                new ITASTexpression[] {resolveToString(iast.getArguments()[0].accept(this, null))},
+                Type.BOOL);
     }
 
     private ITASTexpression[] resolveArguments(ITASTinvocation iast, Void data)

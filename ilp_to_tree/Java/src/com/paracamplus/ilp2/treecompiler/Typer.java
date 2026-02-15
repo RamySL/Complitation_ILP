@@ -73,6 +73,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   protected Map<FunctionKey, ITASTfunctionDefinition> specializations = new HashMap<>();
   protected Map<FunctionKey, Type> specializedReturnTypes = new HashMap<>();
 
+  //TODO: mangle n'est jms utilisé (est-ce normal ?) ça n'a pas l'air d'être le cas
   public void printDebugInfo() {
     System.out.println("=== Functions ===");
     for (Map.Entry<String, IASTfunctionDefinition> entry : functions.entrySet()) {
@@ -164,9 +165,10 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 	  
 	  ITASTexpression bodyEt = fdef.getBody().accept(this, null);
 	  this.specializedReturnTypes.put(key, Type.unify(bodyEt.getType(), Type.PARAM));
-	  
+
+      // ne pas utiliser mangle() ici parceque le resolver ne s'attend pas à ça
 	  ITASTfunctionDefinition fdefT = 
-			  new TASTfunctionDefinition(new TASTvariable(mangle(fdef.getName(), argsT.toArray(new Type[0])), Type.FUNCTION),
+			  new TASTfunctionDefinition(new TASTvariable(fdef.getName(), Type.FUNCTION),
                       varsT, bodyEt, bodyEt.getType());
 
 	  this.specializations.put(key, fdefT);
