@@ -7,6 +7,7 @@ import com.paracamplus.ilp1.compiler.interfaces.IGlobalVariableEnvironment;
 import com.paracamplus.ilp1.interfaces.IASTexpression;
 import com.paracamplus.ilp1.interfaces.IASTinvocation;
 import com.paracamplus.ilp1.interfaces.IASTvariable;
+import com.paracamplus.ilp1.treecompiler.tast.TASTstring;
 import com.paracamplus.ilp2.interfaces.IASTprogram;
 import com.paracamplus.ilp2.interfaces.IASTassignment;
 import com.paracamplus.ilp2.interfaces.IASTloop;
@@ -29,8 +30,8 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   }
 
   public TASTprogram visit(IASTprogram iast) throws TypingException {
-    TASTprogram p = visit(iast,null);
-    return p;
+      TASTprogram p = visit(iast,null);
+      return p;
   }
 
   final class FunctionKey {
@@ -109,14 +110,30 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   }
 
   public TASTprogram visit(IASTprogram iast, Void context) throws TypingException {
-    IASTfunctionDefinition[] fundefs = iast.getFunctionDefinitions();
-    for (int i = 0; i < fundefs.length; i++) {
-      visit(fundefs[i], context);
-    }
-    ITASTfunctionDefinition[] typedFun = new ITASTfunctionDefinition[fundefs.length];
-    ITASTexpression body = iast.getBody().accept(this, context);
+
+      IASTfunctionDefinition[] fundefs = iast.getFunctionDefinitions();
+      ITASTfunctionDefinition[] tFundefs = new ITASTfunctionDefinition[fundefs.length];
+
+      for (int i = 0; i < fundefs.length ; i++) {
+          visit(fundefs[i], context);
+          //Fix: correct de rajouter dans defs les définitions avant spécialisation ?
+          // Nécessaire pour par ex typeof () et donc la réponse attendu serait PARAM. u80-1.hir
+          tFundefs[i] =
+              new TASTfunctionDefinition(new TASTvariable(fundefs[i].getName(), Type.FUNCTION),
+                      Arrays.stream(fundefs[i].getVariables()).map(v -> new TASTvariable(v.getName(), Type.PARAM))
+                              .toArray(ITASTvariable[]::new),
+                      new TASTstring("VOID", Type.STRING),
+                      Type.PARAM
+              );
+      }
+
+      ITASTexpression body = iast.getBody().accept(this, context);
     Collection<ITASTfunctionDefinition> defs = specializations.values();
-    ITASTfunctionDefinition[] defArray = defs.toArray(new ITASTfunctionDefinition[0]);
+
+    ArrayList<ITASTfunctionDefinition> defsL = new ArrayList<>(defs);
+    defsL.addAll(Arrays.asList(tFundefs));
+
+    ITASTfunctionDefinition[] defArray = defsL.toArray(new ITASTfunctionDefinition[0]);
     return new TASTprogram(defArray,body,body.getType());
   }
 
@@ -162,18 +179,18 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 		  this.bindVariableAs(vt.getName(), vt);
 		  varsT[i] = vt;
 	  }
-	  
-	  ITASTexpression bodyEt = fdef.getBody().accept(this, null);
-	  this.specializedReturnTypes.put(key, Type.unify(bodyEt.getType(), Type.PARAM));
+      ITASTexpression bodyEt = fdef.getBody().accept(this, null);
 
-      // ne pas utiliser mangle() ici parceque le resolver ne s'attend pas à ça
+      this.specializedReturnTypes.put(key, Type.unify(bodyEt.getType(), Type.PARAM));
+
+      // Fix: on utilise bien mancgle ici
 	  ITASTfunctionDefinition fdefT = 
-			  new TASTfunctionDefinition(new TASTvariable(fdef.getName(), Type.FUNCTION),
+			  new TASTfunctionDefinition(new TASTvariable(mangle(fdef.getName(), argsT.toArray(new Type[0])), Type.FUNCTION),
                       varsT, bodyEt, bodyEt.getType());
 
 	  this.specializations.put(key, fdefT);
-	  
-	  this.leaveScope();
+
+      this.leaveScope();
 	  
   }
 
@@ -193,8 +210,7 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
   	  	IASTexpression [] args = iast.getArguments();
   	  	ITASTexpression[] argsEt = new ITASTexpression[args.length];
   	  	List<Type> argsT = new ArrayList <Type> ();
-  	  	Type[] argsEtArray = new Type[args.length];  	  	
-  	  	
+
 	  	for (int i = 0; i<args.length; i++) {
 	  		argsEt[i] = args[i].accept(this, context);
 	  		argsT.add(argsEt[i].getType());
@@ -209,7 +225,13 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 	  		this.typeFunctionBody(fdef, key);
 	  	}
 
-	  	return new TASTinvocation(f.accept(this, context), argsEt, this.specializedReturnTypes.get(key));
+        // Fix: On utilise bien mangle ici ? parceque les fundefs pour le resolver on lui donne des mangles
+        // Donc pour que les invocations ait du sens ?
+
+        //FIXME: on peut avoir retType mais pas etre présent dans specialisations
+        return new TASTinvocation(
+                    new TASTvariable(mangle(fdef.getName(), argsT.toArray(new Type[0])), retType)
+                  , argsEt, this.specializedReturnTypes.get(key));
     }
 
   }

@@ -5,6 +5,7 @@ import java.io.Writer;
 import java.io.BufferedWriter;
 import java.io.StringWriter;
 
+import java.util.Arrays;
 import java.util.Set;
 import java.util.Map;
 import java.util.HashMap;
@@ -29,7 +30,7 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     strCollect = new StringCollector();
     funNames = new HashMap<String,String>();
   }
-
+  // Name -> Label
   protected HashMap<String,String> funNames;
 
   public String compile(ITASTprogram program)
@@ -127,9 +128,22 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     throw new CompilationException("ITASTloop not implemented yet");
   }
 
+  // Note: Bonne
   @Override
   public Void visit(ITASTassignment iast, Void context) throws CompilationException {
-    throw new CompilationException("ITASTassignment not implemented yet");
+
+    String tmp;
+    if (iast.getType() == Type.FLOAT)
+      tmp = newFloatTemp();
+    else
+      tmp = newTemp();
+
+    emit("eseq \n");
+    emitMoveToTemp(tmp, iast.getExpression());newLine();
+    emit("temp " + tmp); newLine();
+
+    return null;
+
   }
 
   @Override
@@ -137,8 +151,9 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     throws CompilationException {
     ITASTexpression function =  iast.getFunction();
     ITASTvariable v = (ITASTvariable) function;
-    // primitive, call super method
+    // primitiv// e, call super method
+    // Si ce n'est pas une primitif alors on sait que la réponse est PARAM
     if(!funNames.containsKey(v.getName())) return super.visit(iast,context);
-    throw new CompilationException("ITASTinvocation(ilp2) not implemented yet");
+      throw new CompilationException("ITASTinvocation(ilp2) not implemented yet");
   }
 }
