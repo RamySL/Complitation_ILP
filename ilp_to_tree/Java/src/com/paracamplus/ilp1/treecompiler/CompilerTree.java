@@ -8,6 +8,7 @@ import com.paracamplus.ilp1.compiler.CompilationException;
 import com.paracamplus.ilp1.interfaces.*;
 import com.paracamplus.ilp1.interpreter.operator.Negate;
 import com.paracamplus.ilp1.interpreter.operator.UnaryOperator;
+import com.paracamplus.ilp1.interpreter.primitive.Newline;
 import com.paracamplus.ilp1.treecompiler.interfaces.*;
 import com.paracamplus.ilp1.treecompiler.tast.*;
 import com.paracamplus.ilp1.treecompiler.tast.Type;
@@ -70,7 +71,6 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
     envStack.peek().put(varName, temp);
     return temp;
   }
-
 
   // Lookup a variable name searching from innermost scope outwards.
   // Returns the temp name or null if not found.
@@ -136,6 +136,10 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
       .replace("\"", "\\\"");
   }
 
+  protected void newLine() throws CompilationException {
+    emit("\n");
+  }
+
 
   public Void visit(ITASTprogram iast, Void context)
     throws CompilationException {
@@ -163,14 +167,14 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
   @Override
 	public Void visit(ITASTinteger iast, Void context)
     throws CompilationException {
-    emit("const " + iast.getValue().toString() + "\n");
+    emit("const " + iast.getDescription() + "\n");
     return null;
   }
 
   @Override
 	public Void visit(ITASTfloat iast, Void context)
     throws CompilationException {
-    emit("constF "+iast.getDescription().toString() + "\n");
+    emit("constF "+iast.getDescription() + "\n");
     return null;
   }
 
@@ -181,21 +185,19 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
       return null;
   }
 
-  //TODO: working ?
   @Override
 	public Void visit(ITASTvariable iast, Void context)
     throws CompilationException {
-      emit("temp " + this.lookupVariable(iast.getMangledName()) + "\n");
+      emit("temp " + this.lookupVariable(iast.getName()) + "\n");
       return null;
   }
   //TODO: working ?
   @Override
 	public Void visit(ITASTunaryOperation iast, Void context)
     throws CompilationException {
-      iast.getOperand();
 
-      if(iast.getOperator().getName().startsWith("ILP_Negate")){
-        emit("binop \n" + "xor " + "const 1");
+    if(iast.getOperator().getName().startsWith("ILP_Not")){
+        emit("binop " + "sub " + "const 1 ");
       }else{
         // One case left is ILP_Opposite
         if(iast.getOperand().getType().equals(Type.FLOAT)){
@@ -208,12 +210,51 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
       return null;
     }
 
-    //TODO: traite toutes les comp
   private void emitStringCompare(ITASTbinaryOperation iast, Void context, String relop)
     throws CompilationException {
       // On délègue à invocation
-       this.visit(new TASTinvocation(new TASTvariable("strcmp", Type.FUNCTION),
-               new ITASTexpression[]{iast.getLeftOperand(), iast.getRightOperand()}, Type.BOOL), context);
+      // Faire un Cjump
+
+    //Résultat du strcmp
+    String compRes = newTemp();
+    emit("eseq\n");
+    enterSeq();
+
+    emit("move temp " + compRes + "\n");
+    emit("call name strcmp ");
+    iast.getLeftOperand().accept(this, context);
+    emit(" ");
+    iast.getRightOperand().accept(this, context);
+    emit("call end");
+
+    String r      = newTemp();
+    String lTrue  = newLabel();
+    String lFalse = newLabel();
+    String lEnd   = newLabel();
+
+    // cjump relop left right lTrue lFalse
+    emit("cjump\n");
+    indent();
+    emit(relop + "\n");
+    emit("temp " + compRes);
+    emit("\n");
+    emit("const 0 ");
+    emit("\n");
+    emit("name " + lTrue + "\n");
+    emit("name " + lFalse + "\n");
+    dedent();
+    // true branch → r := 1
+    emit("label " + lTrue + "\n");
+    emitMoveConst(r, 1);
+    emit("jump name " + lEnd + "\n");
+    // false branch → r := 0
+    emit("label " + lFalse + "\n");
+    emitMoveConst(r, 0);
+    emit("label " + lEnd + "\n");
+    exitSeq();
+    emit("temp " + r + "\n");
+    dedent();
+
   }
 
   private void emitBoolOp(ITASTbinaryOperation iast, Void context)
@@ -388,17 +429,59 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
       throw new CompilationException("Operator " + cName + " cannot be compiled");
     }
   }
-
+  //Note: 99% bonne
   @Override
 	public Void visit(ITASTsequence iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTsequence not implemented yet");
-  }
+      ITASTexpression[] exprs = iast.getExpressions();
+      // Les n-1 exprs vont etre ign (sxp)
+      for (int i = 0; i < exprs.length - 1 ; i++) {
+        emit ("eseq \n");
+        emit("sxp \n");
+        exprs[i].accept(this, context);
+      }
+      // On retourne la dernière
+      exprs[exprs.length-1].accept(this, context);
+       return null;
+    }
 
+    //Note: 99% correct
   @Override
   public Void visit(ITASTalternative iast, Void context)
     throws CompilationException {
-       throw new CompilationException("ITASTalternative not implemented yet");
+      // Note: on sait après la résolution qu'on a deux branches, mm si le booléen n'a pas été changé !
+    String r;
+    if(iast.getType() == Type.FLOAT){
+      r = newFloatTemp();
+    }else{
+      r = newTemp();
+    }
+
+    String lTrue  = newLabel();
+    String lFalse = newLabel();
+    String lEnd   = newLabel();
+
+    emit("eseq \n");
+    enterSeq();
+
+    emit("cjump ne const 0");
+    iast.getCondition().accept(this, context);
+    emit("name " + lTrue);
+    emit("name " + lFalse);
+    // true
+    emit("label " + lTrue); newLine();
+    emitMoveToTemp(r, iast.getConsequence());
+    emit("jump name " + lEnd); newLine();
+    //false
+    emit("label " + lFalse); newLine();
+    emitMoveToTemp(r, iast.getAlternant());
+    //end
+    emit("label " + lEnd); newLine();
+    exitSeq();
+    emit("temp " + r + "\n");
+
+    return null;
+
   }
 
   /**
@@ -416,15 +499,28 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
   public Void visit(ITASTblock iast, Void context)
     throws CompilationException {
     this.enterScope();
-    emit("eseq \n");
-    emit("seq\n");
+    emit("eseq "); newLine();
+    enterSeq();
+    // var -> tmp
+    Map<String, String> extensions = new HashMap<>();
+
     for (int i = 0; i < iast.getBindings().length ; i++) {
-      String tmp = this.bindVariable(iast.getBindings()[i].getVariable().getName()) ;
-      emit("move\n");
-      emit("tmp " + tmp + "\n");
-      iast.getBindings()[i].getInitialisation().accept(this, context);
+      ITASTblock.ITASTbinding binding = iast.getBindings()[i];
+      ITASTexpression init = binding.getInitialisation();
+      String tmp;
+      if(init.getType() == Type.FLOAT){
+        tmp = newFloatTemp();
+      }else{
+        tmp = newTemp();
+      }
+      extensions.put(binding.getVariable().getName(), tmp);
+      emitMoveToTemp(tmp, binding.getInitialisation());
     }
-    emit("seq end\n");
+    exitSeq();
+    // Maitenant on fournit l'env étendu au corp
+    for(Map.Entry<String, String> entry: extensions.entrySet()){
+      envStack.peek().put(entry.getKey(), entry.getValue());
+    }
     iast.getBody().accept(this, context);
     this.leaveScope();
 
@@ -433,15 +529,18 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
 
   // handling of function returning bool, int, float and string.
   // functions that return void (e.g print) cant be handled here
-  //TODO: le return type c'est pour savoir si c'est flotant ?
   protected void emitCall(String name, Type returnType, ITASTexpression[] args)
     throws CompilationException {
-    emit("call " +
-            name + "\n");
 
-    for (int i = 0; i < args.length ; i++) {
-      args[i].accept(this, null);
+    if(returnType == Type.FLOAT){
+      emit("callF name " + name); newLine();
+    }else{
+      emit("call name " + name); newLine();
     }
+
+      for (ITASTexpression arg : args) {
+          arg.accept(this, null);
+      }
 
     emit("call end\n");
   }

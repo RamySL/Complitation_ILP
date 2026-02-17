@@ -159,7 +159,8 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
         } else if (Type.isNumeric(lt) && Type.isNumeric(rt)) {
 
             if (lt == Type.FLOAT || rt == Type.FLOAT) {
-                return new TASTbinaryOperation(new ASToperator(OP_NAME_PLUS_FLOAT), l, r, Type.FLOAT);
+                return new TASTbinaryOperation(new ASToperator(OP_NAME_PLUS_FLOAT), castIfNeeded(l, Type.FLOAT),
+                                                                                    castIfNeeded(r, Type.FLOAT) , Type.FLOAT);
             } else {
                 return new TASTbinaryOperation(new ASToperator(OP_NAME_PLUS_INT), l, r, Type.INT);
             }
@@ -178,32 +179,44 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
         if (lt == Type.INT && rt == Type.INT) {
             return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_INT), l, r, Type.INT);
         }else{
-            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_FLOAT), l, r, Type.FLOAT);
+            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_FLOAT), castIfNeeded(l, Type.FLOAT),
+                                                                                      castIfNeeded(r, Type.FLOAT),    Type.FLOAT);
         }
 
     }
 
     private ITASTexpression resolveEquality(String op, ITASTexpression l, ITASTexpression r)
             throws ResolutionException {
-
+        // Slide du cours 4. 21/31
         Type lt = l.getType();
         Type rt = r.getType();
 
         if (lt.equals(rt)){
             // PAS besoin de cast
             return new TASTbinaryOperation(new ASToperator(op + "_" + lt), l, r, Type.BOOL);
+        }else if (Type.isNumeric(l.getType()) && Type.isNumeric(r.getType())) {
+            Type opType;
+            try {
+                opType = Type.unify(l.getType(), r.getType());
+            } catch (TypingException e) {
+                throw new ResolutionException(e);
+            }
+
+            return new TASTbinaryOperation(new ASToperator(op + "_" + opType), castIfNeeded(l, opType),
+                                                                                    castIfNeeded(r, opType), Type.BOOL);
         }else{
-            // Slide du cours 4. 21/31
+            // Là les deux types sont différents et ne sont pas des numériques en mm temps
+
             String truth;
             if (op.equals("ILP_Equal"))
                 truth = "false";
-            else{
+            else
                 // Not equal
                 truth = "true";
-            }
-            return new TASTsequence( new ITASTexpression[]{l, r, new TASTboolean(truth, Type.BOOL)} ,Type.BOOL);
-        }
 
+            return new TASTsequence( new ITASTexpression[]{l, r, new TASTboolean(truth, Type.BOOL)} ,Type.BOOL);
+
+        }
     }
 
 
@@ -303,7 +316,8 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
         ITASTexpression cond =  castIfNeeded(iast.getCondition(), Type.BOOL);
         ITASTexpression consq =  iast.getConsequence().accept(this, data);
         if(iast.isTernary()){
-            return new TASTalternative(cond, consq, iast.getAlternant().accept(this, data), iast.getType());
+            return new TASTalternative(cond, castIfNeeded(consq, iast.getType()),
+                    castIfNeeded(iast.getAlternant().accept(this, data), iast.getType()), iast.getType());
         }else{
             // On complète avec une valeur par défaut
             ITASTexpression defau = null;
