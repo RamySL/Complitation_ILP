@@ -12,7 +12,7 @@ tree_to_risc:
 	$(MAKE) -C tree_to_risc
 
 test: all
-	./jamel.sh --check Samples
+	./jamel.sh --check Samples_HIR
 
 # Clean both subdirectories
 clean:

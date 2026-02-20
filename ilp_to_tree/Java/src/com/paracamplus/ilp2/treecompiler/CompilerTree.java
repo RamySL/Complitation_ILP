@@ -77,7 +77,7 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     emit("/* Main */\n");
     emit("# Routine main\n");
     emit("label main\n");
-    emit("sxp\n");
+    emit("sxp ");
     indent();
     iast.getBody().accept(this, context);
     dedent();
@@ -125,7 +125,33 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
 
   @Override
   public Void visit(ITASTloop iast, Void context) throws CompilationException {
-    throw new CompilationException("ITASTloop not implemented yet");
+    /*
+    abel Ltest
+    cjump ne <cond> const 0 Lbody Lend
+    label Lbody
+    sxp <body>
+    jump Ltest
+    label Lend
+     */
+    String lTest =  newLabel();
+    String lBody =  newLabel();
+    String lEnd =  newLabel();
+    newLine();
+    emit("eseq"); newLine();
+    enterSeq();
+    emit("label " + lTest);newLine();
+    emit("cjump ne const 0 ");
+    iast.getCondition().accept(this, context);
+    emit("name " + lBody + " name " + lEnd); newLine();
+    emit("label " + lBody); newLine();
+    emit("sxp ");
+    iast.getBody().accept(this, context);newLine();
+    emit("jump name " + lTest);newLine();
+    emit("label " + lEnd);newLine();
+    exitSeq();
+    emit("const 0");newLine();
+
+    return null;
   }
 
   // Note: Bonne
