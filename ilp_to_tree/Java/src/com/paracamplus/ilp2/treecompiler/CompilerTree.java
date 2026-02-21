@@ -108,6 +108,8 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
         name = "i" + intArg;
         intArg++;
       }
+      // Note : Ici c'est vrai que les autres defs vont écraser les params des anciennes
+      // mais ce n'est pas grave pcq on génère le corp avant que l'écrasement soit fait
       envStack.peek().put(params[i].getName(), name);
     }
 
@@ -179,7 +181,15 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     ITASTvariable v = (ITASTvariable) function;
     // primitiv// e, call super method
     // Si ce n'est pas une primitif alors on sait que la réponse est PARAM
+
+    //funNames.keySet().forEach(System.out::println);
     if(!funNames.containsKey(v.getName())) return super.visit(iast,context);
-      throw new CompilationException("ITASTinvocation(ilp2) not implemented yet");
+    else{
+      ITASTexpression[] args =  iast.getArguments();
+      emitCall(funNames.get(v.getName()), v.getType(), args);
+    }
+
+    return null;
+
   }
 }

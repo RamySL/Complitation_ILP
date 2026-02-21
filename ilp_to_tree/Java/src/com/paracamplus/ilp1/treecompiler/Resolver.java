@@ -115,6 +115,13 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
     @Override
     public ITASTexpression visit(ITASTvariable iast, Void data) throws ResolutionException {
         if (iast.getName().equals("pi")) return new TASTfloat("3.1415926535", Type.FLOAT);
+        else if (!this.globalVariableEnvironment.contains(iast)){
+            //TODO: trouve une meilleur manière
+            // Note: cette branche est faire pour l'évaluation de par exemple (typeof(f)) où
+            // f donc n'a pas été transmise par le typeur (pcq le typeur donne que es spécialisations)
+            // donc dans les fundefs de ILP2 il ne va pas la trouver et va déléguer à ILP 1
+            return new TASTinteger("0", Type.PARAM);
+        }
         return iast;
     }
 
