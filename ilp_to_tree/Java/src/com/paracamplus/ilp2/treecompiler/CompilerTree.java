@@ -156,15 +156,27 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     return null;
   }
 
+  public static boolean isFloatTemp(String tmp){
+    return tmp.startsWith("f");
+  }
   // Note: Bonne
   @Override
   public Void visit(ITASTassignment iast, Void context) throws CompilationException {
 
-    String tmp;
-    if (iast.getType() == Type.FLOAT)
-      tmp = newFloatTemp();
-    else
-      tmp = newTemp();
+    String tmp = this.lookupVariable(iast.getVariable().getName());
+    boolean newGLobal = (tmp == null);
+
+    if (iast.getType() == Type.FLOAT){
+      if(tmp == null || !isFloatTemp(tmp))
+        tmp = newFloatTemp();
+    }
+    else {
+      if(tmp == null || isFloatTemp(tmp))
+        tmp = newTemp();
+    }
+
+    if (newGLobal)
+        this.envStack.getLast().put(iast.getVariable().getName(), tmp);
 
     emit("eseq \n");
     emitMoveToTemp(tmp, iast.getExpression());newLine();

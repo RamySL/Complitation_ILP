@@ -109,39 +109,24 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
     return sb.toString();
   }
 
-  public TASTprogram visit(IASTprogram iast, Void context) throws TypingException {
-
-      IASTfunctionDefinition[] fundefs = iast.getFunctionDefinitions();
-      ITASTfunctionDefinition[] tFundefs = new ITASTfunctionDefinition[fundefs.length];
-
-      for (int i = 0; i < fundefs.length ; i++) {
-          visit(fundefs[i], context);
-          //Fix: correct de rajouter dans defs les définitions avant spécialisation ?
-          // Nécessaire pour par ex typeof () et donc la réponse attendu serait PARAM. u80-1.hir
-          tFundefs[i] =
-              new TASTfunctionDefinition(new TASTvariable(fundefs[i].getName(), Type.FUNCTION),
-                      Arrays.stream(fundefs[i].getVariables()).map(v -> new TASTvariable(v.getName(), Type.PARAM))
-                              .toArray(ITASTvariable[]::new),
-                      new TASTstring("VOID", Type.STRING),
-                      Type.PARAM
-              );
-      }
-
-      ITASTexpression body = iast.getBody().accept(this, context);
-    Collection<ITASTfunctionDefinition> defs = specializations.values();
-
-    ArrayList<ITASTfunctionDefinition> defsL = new ArrayList<>(defs);
-    defsL.addAll(Arrays.asList(tFundefs));
-
-    ITASTfunctionDefinition[] defArray = defsL.toArray(new ITASTfunctionDefinition[0]);
-    return new TASTprogram(defArray,body,body.getType());
-  }
+    public TASTprogram visit(IASTprogram iast, Void context) throws TypingException {
+        IASTfunctionDefinition[] fundefs = iast.getFunctionDefinitions();
+        for (int i = 0; i < fundefs.length; i++) {
+            visit(fundefs[i], context);
+        }
+        ITASTfunctionDefinition[] typedFun = new ITASTfunctionDefinition[fundefs.length];
+        ITASTexpression body = iast.getBody().accept(this, context);
+        Collection<ITASTfunctionDefinition> defs = specializations.values();
+        ITASTfunctionDefinition[] defArray = defs.toArray(new ITASTfunctionDefinition[0]);
+        return new TASTprogram(defArray,body,body.getType());
+    }
 
   // function defintions are stored as is and will be typed upon invocation
   public void visit(IASTfunctionDefinition iast, Void context)
     throws TypingException {
     functions.put(iast.getName(), iast);
-    functionTypes.put(iast.getName(),Type.PARAM);
+    //TODO: demande. c'était PARAM avant, HIR
+    functionTypes.put(iast.getName(),Type.FUNCTION);
   }
 
 
@@ -225,10 +210,6 @@ public class Typer extends com.paracamplus.ilp1.treecompiler.Typer
 	  		this.typeFunctionBody(fdef, key);
 	  	}
 
-        // Fix: On utilise bien mangle ici ? parceque les fundefs pour le resolver on lui donne des mangles
-        // Donc pour que les invocations ait du sens ?
-
-        //FIXME: on peut avoir retType mais pas etre présent dans specialisations
         return new TASTinvocation(
                     new TASTvariable(mangle(fdef.getName(), argsT.toArray(new Type[0])), retType)
                   , argsEt, this.specializedReturnTypes.get(key));
