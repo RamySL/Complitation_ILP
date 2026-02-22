@@ -358,6 +358,11 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
 
     private ITASTexpression resolveTypeOf(ITASTexpression iast) throws ResolutionException {
         // RQ: iast est déja résolu rec
+
+        // Pas besoin d'effets de bord quand c'est une var
+        if(iast instanceof ITASTvariable)
+            return new TASTstring( iast.getType().toString(), Type.STRING);
+
         return new TASTsequence(new ITASTexpression[]
                 {iast, new TASTstring( iast.getType().toString(), Type.STRING)},
                 Type.STRING);
