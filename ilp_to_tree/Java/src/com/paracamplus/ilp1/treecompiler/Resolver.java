@@ -313,7 +313,7 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
     @Override
     public ITASTexpression visit(ITASTalternative iast, Void data) throws ResolutionException {
 
-        ITASTexpression cond =  castIfNeeded(iast.getCondition(), Type.BOOL);
+        ITASTexpression cond =  castIfNeeded(iast.getCondition().accept(this, data), Type.BOOL);
         ITASTexpression consq =  iast.getConsequence().accept(this, data);
         if(iast.isTernary()){
             return new TASTalternative(cond, castIfNeeded(consq, iast.getType()),
