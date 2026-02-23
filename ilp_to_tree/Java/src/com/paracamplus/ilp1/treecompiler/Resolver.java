@@ -176,11 +176,11 @@ public class Resolver implements ITASTvisitor<ITASTexpression, Void, ResolutionE
         Type lt = l.getType();
         Type rt = r.getType();
 
-        if (lt == Type.INT && rt == Type.INT) {
-            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_INT), l, r, Type.INT);
-        }else{
+        if (lt == Type.FLOAT || rt == Type.FLOAT) {
             return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_FLOAT), castIfNeeded(l, Type.FLOAT),
-                                                                                      castIfNeeded(r, Type.FLOAT),    Type.FLOAT);
+                    castIfNeeded(r, Type.FLOAT),    Type.FLOAT);
+        }else{
+            return new TASTbinaryOperation(new ASToperator(op + SUFFIXE_INT), l, r, Type.INT);
         }
 
     }
