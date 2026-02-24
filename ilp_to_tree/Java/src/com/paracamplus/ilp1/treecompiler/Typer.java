@@ -94,7 +94,7 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
 
         // Puis dans le global si on a pas trouvé, là il reste que les fonctions
         Type t = functionTypes.get(iast.getName());
-        if (t != null) return new TASTvariable(iast.getName(), t);
+        if (t != null) return new TASTvariable(iast.getName(), Type.FUNCTION);
 
         typeError("Non defined variable: " + iast.getName());
         return null;
@@ -137,7 +137,7 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
             return new TASTbinaryOperation(iast.getOperator(), l, r, Type.INT);
         }
 
-        throw new TypingException("PLUS applied on non coherent arguments: " + l.getType() + r.getType());
+        throw new TypingException("PLUS applied on non coherent arguments: " + l.getType() + " " + r.getType());
     }
 
 
@@ -296,16 +296,17 @@ public class Typer implements IASTvisitor<ITASTexpression, Void, TypingException
             throws TypingException {
 
         IASTexpression f = iast.getFunction();
-        ITASTexpression ft = f.accept(this, context);
 
-        if(ft instanceof ITASTvariable){
+        if(f instanceof IASTvariable){
             IASTexpression[] args = iast.getArguments();
             ITASTexpression[] argst = new ITASTexpression[args.length];
             for (int i = 0; i < args.length; i++) {
                 argst[i] = args[i].accept(this, context);
             }
-
-            return new TASTinvocation(ft, argst, ft.getType());
+            System.out.println("Dans le typer j'ai le nom : " + ((IASTvariable) f).getName());
+            return new TASTinvocation(f.accept(this, context),
+                                        argst,
+                                        functionTypes.get(((IASTvariable) f).getName()));
         }else{
             throw new TypingException("Invocation expression must be a named variable");
         }

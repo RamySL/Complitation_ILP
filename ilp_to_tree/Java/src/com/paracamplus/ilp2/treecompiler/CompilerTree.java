@@ -198,7 +198,7 @@ public class CompilerTree extends com.paracamplus.ilp1.treecompiler.CompilerTree
     if(!funNames.containsKey(v.getName())) return super.visit(iast,context);
     else{
       ITASTexpression[] args =  iast.getArguments();
-      emitCall(funNames.get(v.getName()), v.getType(), args);
+      emitCall(funNames.get(v.getName()), iast.getType(), args);
     }
 
     return null;

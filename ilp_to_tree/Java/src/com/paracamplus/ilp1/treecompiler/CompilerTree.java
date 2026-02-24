@@ -542,10 +542,14 @@ public class CompilerTree implements ITASTvisitor<Void, Void, CompilationExcepti
     if(returnType == Type.FLOAT){
       emit("callF name " + name + " ");
     }else{
+      System.out.println("Pour " + name + " J'ai comme type de retour " + returnType);
       emit("call name " + name + " ");
     }
     for (ITASTexpression arg : args) {
-        arg.accept(this, null);
+      if(arg.getType() == Type.FLOAT) {
+        emit("float ");
+      }
+      arg.accept(this, null);
     }
     newLine();
     emit("call end");
