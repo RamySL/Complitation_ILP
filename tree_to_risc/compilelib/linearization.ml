@@ -20,7 +20,6 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
   let handle_call (call: expr): stmt * expr = 
     let {payload = call_payload; loc = loc_ } = call in
     (*
-    TODO: -fct is an expr but not handeled recursively
     TODO: -the order on the lists is reversed    
     *)
     match call_payload with
@@ -52,8 +51,10 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
       wrap_w_location (Binop (op_, handle_expr e1, handle_expr e2)) loc_ 
     | Mem e -> 
       wrap_w_location (Mem (handle_expr e)) loc_
-    | Call (_, _, _) ->
-      let moves, new_call = handle_call e in
+    | Call (fct, args, t) ->
+      let moves, new_call = 
+              handle_call (wrap_w_location (Call (handle_expr fct, args, t)) loc_) 
+      in
       (*
       Note: here the program is modified, we add the moves to create the tmps.
       We add: eseq seq [move] seq end call
@@ -70,6 +71,8 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
     match s_payload with 
       | Move (e1, e2) -> 
         wrap_w_location (Move (handle_expr e1, handle_expr e2)) loc_
+      | Sxp e ->
+        wrap_w_location (Sxp (handle_expr e)) loc_
       | Jump (e1, labels) ->
         wrap_w_location (Jump (handle_expr e1, labels)) loc_
       | Cjump (rop, e1, e2, lbl1, lbl2) ->
@@ -98,9 +101,16 @@ let rec normalize_cjump (label_gen : unit -> string) (p : program) : program =
     - It calls basic block reordering
     - naive CJump normalization (label insertion if needed) *)
 let linearize (p : program) (filename : string) : program =
+  let oc = open_out "sortie.txt" in
+  let fmt = Format.formatter_of_out_channel oc in
+  
+
   let temp_gen = fresh_temp p in
   let label_gen = fresh_label p in
   let normalized_calls = normalize_call temp_gen p in
+
+  Format.fprintf fmt "%a%!" print_prog normalized_calls;
+
   let linearized = linearize temp_gen normalized_calls in
   let reordered = Blocks.reordering linearized in
   let normalized_cjump = normalize_cjump label_gen reordered in

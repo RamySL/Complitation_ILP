@@ -1,0 +1,27 @@
+label L1
+move temp rv binop mul const 2 temp i0 
+label end
+label L2
+move temp rv temp i1 
+label end
+label main
+sxp
+  eseq
+    seq
+      move temp t1 const 11 
+    seq end
+    eseq
+      seq
+        move
+          temp t0
+          call
+            name L2
+            int eseq
+                  move temp t1 binop add temp t1 const 1 
+                  temp t1
+            int temp t1
+            call end
+          
+      seq end
+      call name L1 int temp t0 call end
+label end
