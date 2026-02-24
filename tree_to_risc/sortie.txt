@@ -13,15 +13,16 @@ sxp
     eseq
       seq
         move
-          temp t0
-          call
-            name L2
-            int eseq
-                  move temp t1 binop add temp t1 const 1 
-                  temp t1
-            int temp t1
-            call end
+          temp t3
+          eseq
+            seq
+              move temp t0 eseq
+                             move temp t1 binop add temp t1 const 1 
+                             temp t1 
+              move temp t2 temp t1 
+            seq end
+            call name L2 int temp t0 int temp t2 call end
           
       seq end
-      call name L1 int temp t0 call end
+      call name L1 int temp t3 call end
 label end

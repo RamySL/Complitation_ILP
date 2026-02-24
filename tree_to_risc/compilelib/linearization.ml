@@ -19,9 +19,7 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
   *)
   let handle_call (call: expr): stmt * expr = 
     let {payload = call_payload; loc = loc_ } = call in
-    (*
-    TODO: -the order on the lists is reversed    
-    *)
+
     match call_payload with
       Call (fct, args, typ) -> 
         
@@ -35,9 +33,9 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
         ) 
         ([], []) args 
       in 
-
-      wrap_w_location (Seq moves) loc_,
-      wrap_w_location (Call (fct, new_args, typ)) loc_
+      (* TODO: Enhance the complexity (the use of list reversal)*)
+      wrap_w_location (Seq (List.rev moves)) loc_,
+      wrap_w_location (Call (fct, (List.rev new_args), typ)) loc_
 
       |_ -> failwith "Waiting for a Call expr"
 
@@ -53,7 +51,8 @@ let normalize_call (temp_gen : typ -> string) (p : program) : program =
       wrap_w_location (Mem (handle_expr e)) loc_
     | Call (fct, args, t) ->
       let moves, new_call = 
-              handle_call (wrap_w_location (Call (handle_expr fct, args, t)) loc_) 
+          let handeled_args = List.map (fun (t, arg) -> (t, handle_expr arg)) args in
+          handle_call (wrap_w_location (Call (handle_expr fct, handeled_args, t)) loc_) 
       in
       (*
       Note: here the program is modified, we add the moves to create the tmps.
