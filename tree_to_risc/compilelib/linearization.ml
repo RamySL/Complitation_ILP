@@ -93,11 +93,12 @@ Rules to apply:
   - 1) Seq flattening: nested seqs can be removed and all stmts regrouped in the root seq (done)
   - 2) For nested eseqs we can replace the eseqs of higher depth with one seq that regroup 
   all of their stmt and keep one eseq at root (done)
-  - 3) One eseq can be replace by seq by wraping the expr in sxp (not yet)
+  - 3) One eseq can be replaced by seq by wraping the expr in sxp (not yet): 
+        eseq s e -> seq s (sxp e)
   - 4) by 2 and 3. we can see the necessety to have only one eseq at the root so we can replace it. 
   Therefor we can use a rool of moving eseq towards the root (as in binop example) (done)
   - 5) sxp eseq s e -> seq s sxp e (done)
-
+  
 Faire attention aux changement d'ordre entre expr et stmt à cause des effets de bords, vérifier que ça commute,
 si ça ne commute pas on est obligé de faire une nouvelle tmp pour faire une copie et ne pas etre affecter par 
 l'effet de bord 
@@ -106,17 +107,6 @@ l'effet de bord
 
 let linearize (temp_gen : typ -> string) (p : program) : program =
 
-    (*
-    Auxil function to handle the Binop node when there will be risk of side effect
-    
-    let aux_Binop () = () in
-
-    *)
-
-    (*
-    root_eseq: c'est pour savoir si on est sur un noeud Eseq, si c'est la racine dans le cas ou on a 
-    des eseq imbriqué, comme ça on garde que la racine et on dégage les autres
-    *)
     let rec handle_expr (e: expr): expr = 
       let {payload = e_payload; loc = loc_ } = e in
 
@@ -185,10 +175,12 @@ let linearize (temp_gen : typ -> string) (p : program) : program =
         (* sxp eseq s e -> seq s sxp e *)
         let {payload = rec_payload'; loc = loc_ } as rec_e  = handle_expr e in
         (
-          let sxp = wrap_w_location (Sxp (rec_e)) loc_ in
           match rec_payload' with 
-            |Eseq (s, e) -> wrap_w_location (Seq([s; sxp])) loc_ 
-            |_ -> sxp
+            |Eseq (s, e) -> 
+              let sxp = wrap_w_location (Sxp (e)) loc_ in
+              wrap_w_location (Seq([s; sxp])) loc_ 
+
+            |_ -> wrap_w_location (Sxp (rec_e)) loc_
         )
       | Jump (e1, labels) ->
         wrap_w_location (Jump (handle_expr e1, labels)) loc_
@@ -216,22 +208,15 @@ let linearize (temp_gen : typ -> string) (p : program) : program =
   (* Loop until fix_point become true*)
   let rec loop (p: program) (fix_point: bool): program =
     if fix_point then
-      (* Il reste une passe pour enlever les Seq sur la surface (qui ne contiennent plus déja de seq)*) 
-       List.fold_right (fun s acc -> 
-           
-            let {payload = rec_payload'; loc = loc_ } = s in
-            (
-            match rec_payload' with 
-              |Seq stmts -> stmts@acc
-              |_ -> s::acc
-            )
-          
-          ) p [] 
+      (* Before ending, we need a last iteration to eliminate the remaining 
+        Eseqs, which we now are not nested due to the previous iterations
+      *)
       
+      p
     else 
       (*Traitement*)
       let new_p = List.fold_right (fun s acc  -> (handle_stmt s) :: acc) p [] in
-      loop new_p true (*(new_p = p)*)
+      loop new_p (new_p = p)
 
   in
 
@@ -248,17 +233,24 @@ let rec normalize_cjump (label_gen : unit -> string) (p : program) : program =
     - flattening  the sequences and eseq lift until a fixpoint is reached
     - It calls basic block reordering
     - naive CJump normalization (label insertion if needed) *)
+
 let linearize (p : program) (filename : string) : program =
-  (*let oc = open_out "sortie.txt" in
-  let fmt = Format.formatter_of_out_channel oc in*)
+  let oc = open_out "sortie.txt" in
+  let fmt = Format.formatter_of_out_channel oc in
   
   let temp_gen = fresh_temp p in
   let label_gen = fresh_label p in
   let normalized_calls = normalize_call temp_gen p in
 
-  (*Format.fprintf fmt "%a%!" print_prog normalized_calls;*)
 
   let linearized = linearize temp_gen normalized_calls in
+  
+  List.iter (fun s -> Format.fprintf fmt "Org: %s\n%!" (string_of_stmt s)) p;
+  List.iter (fun s -> Format.fprintf fmt "Call: %s\n%!" (string_of_stmt s)) normalized_calls;
+  List.iter (fun s -> Format.fprintf fmt "Lin: %s\n%!" (string_of_stmt s)) linearized;
+
+  Format.fprintf fmt "\n\n%a%!" print_prog linearized;
+
   let reordered = Blocks.reordering linearized in
   let normalized_cjump = normalize_cjump label_gen reordered in
   let oc = open_out filename in

@@ -1,0 +1,49 @@
+/*
+This file contains the linearization of the .hir below.
+In the Seq Seq end, ive put the illustrated example in the course number 10
+*/
+
+/* == High Level Intermediate representation. == */
+/* String Litterals */
+
+/* Function Definitions */
+
+/* Main */
+# Routine main
+label main
+sxp
+  eseq
+        seq
+        move temp t const 1
+        sxp binop add
+                eseq
+                move temp u  binop mul temp t const 2
+                temp u
+
+                eseq
+                sxp call name f temp t call end
+                temp t
+
+        seq end
+        temp t
+
+label end
+
+/*
+ The result of the linearization
+*/
+
+label main
+  seq
+    move temp t const 1 
+    move temp u binop mul temp t const 2 
+    move temp t1 temp u 
+    move temp t0 temp t // TODO: prq ce surpulus de move
+    sxp
+      call name f int temp t0 call end
+    sxp
+      binop add temp t1 temp t
+    sxp
+      temp t
+  seq end
+  label end

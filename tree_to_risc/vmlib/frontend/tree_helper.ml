@@ -212,3 +212,14 @@ type rewritter = { fresh_temp : typ -> string; fresh_label : unit -> string }
 let build_rewriter prog =
   let fresh_temp = fresh_temp prog in
   { fresh_temp; fresh_label = fresh_label prog }
+
+let string_of_stmt s =
+  let {payload = s; loc = _ } = s in
+  match s with
+  | Move (_, _) -> "Move"
+  | Sxp _ -> "Sxp"
+  | Jump (_, _) -> "Jump"
+  | Cjump (_, _, _, _, _) -> "Cjump"
+  | Seq _ -> "Seq"
+  | Label _ -> "Label"
+  |Litteral (_, _) -> "Literal"
